@@ -143,30 +143,31 @@ def test_train_mode_keeps_the_loss_kernel():
     assert patched.get("fused_linear_ce", 0) == 1, patched
 
 
-def test_rope_declines_unsupported_head_dim():
-    """ForgeRoPEv3 requires a power-of-two head_dim.
+def test_rope_supports_non_power_of_two_head_dim():
+    """head_dim 80 and 96 should fuse and match the eager reference."""
+    for head_dim in (80, 96):
+        model = _tiny_model(hidden=3 * head_dim, heads=3, kv_heads=1, intermediate=512)
+        assert model.config.hidden_size // model.config.num_attention_heads == head_dim
 
-    Regression test: without the guard this raised a bare AssertionError from
-    inside attention. head_dim=80 (240/3) is not exotic — published models use
-    80 and 96.
-    """
-    model = _tiny_model(hidden=240, heads=3, kv_heads=1, intermediate=512)
-    assert model.config.hidden_size // model.config.num_attention_heads == 80
+        reference = _forward(model, 1, 8)
 
-    reference = _forward(model, 1, 8)
+        forge.reset_guard_stats()
+        forge.patch(model, kernels=["rope"], min_elements=0, collect_stats=True)
+        try:
+            result = _forward(model, 1, 8)
+        finally:
+            stats = forge.guard_stats()
+            forge.unpatch(model)
 
-    forge.reset_guard_stats()
-    # min_elements=0 so the only thing that can decline RoPE is head_dim itself.
-    forge.patch(model, kernels=["rope"], min_elements=0, collect_stats=True)
-    try:
-        result = _forward(model, 1, 8)
-    finally:
-        stats = forge.guard_stats()
-        forge.unpatch(model)
-
-    assert stats.get("rope", {}).get("fused", 0) == 0, "RoPE fused on head_dim=80"
-    assert stats.get("rope", {}).get("eager", 0) > 0, "RoPE guard never ran"
-    assert torch.equal(reference, result)
+        assert stats.get("rope", {}).get("fused", 0) > 0, (
+            f"RoPE did not fuse on head_dim={head_dim}"
+        )
+        cosine = torch.nn.functional.cosine_similarity(
+            reference.float().flatten(), result.float().flatten(), dim=0
+        ).item()
+        assert cosine > 0.999, (
+            f"fused RoPE diverged from eager on head_dim={head_dim}: cosine={cosine}"
+        )
 
 
 def test_unpatch_restores_everything():
@@ -188,7 +189,7 @@ TESTS = [
     test_min_elements_zero_disables_the_size_check,
     test_infer_mode_skips_training_only_kernels,
     test_train_mode_keeps_the_loss_kernel,
-    test_rope_declines_unsupported_head_dim,
+    test_rope_supports_non_power_of_two_head_dim,
     test_unpatch_restores_everything,
 ]
 

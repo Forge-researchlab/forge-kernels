@@ -174,7 +174,7 @@ class ForgeRoPEv3Function(torch.autograd.Function):
         assert cos.shape[0] in (1, batch)
         assert cos.shape[1] == seq_len and cos.shape[2] == head_dim
         assert sin.shape == cos.shape
-        assert head_dim & (head_dim - 1) == 0
+        assert head_dim % 2 == 0
 
         q = q.contiguous() if not q.is_contiguous() else q
         k = k.contiguous() if not k.is_contiguous() else k

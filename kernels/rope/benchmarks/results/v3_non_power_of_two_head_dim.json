@@ -1,0 +1,44 @@
+{
+  "timestamp_utc": "2026-12-16T04:00:00Z",
+  "environment": {
+    "gpu": "NVIDIA L20",
+    "torch": "2.8.0a0+5228986c39.nv25.05",
+    "triton": "3.7.1"
+  },
+  "method": "triton.testing.do_bench(warmup=50, rep=100); batch=2, n_q=16, n_kv=4, seq_len=512, cos not batched",
+  "note": "L20 measurements; not directly comparable to the A100 rows in v3_results.json",
+  "cases": [
+    {
+      "head_dim": 80,
+      "dtype": "bfloat16",
+      "pytorch_ms": 0.06343530836593674,
+      "forge_v3_ms": 0.021154787610143874,
+      "speedup": 2.9986265773483374,
+      "max_abs_err": 0.015466690063476562
+    },
+    {
+      "head_dim": 80,
+      "dtype": "float16",
+      "pytorch_ms": 0.06343462260869834,
+      "forge_v3_ms": 0.021668913742799438,
+      "speedup": 2.9274482035250893,
+      "max_abs_err": 0.001941680908203125
+    },
+    {
+      "head_dim": 96,
+      "dtype": "bfloat16",
+      "pytorch_ms": 0.06885775705663169,
+      "forge_v3_ms": 0.02092993902889165,
+      "speedup": 3.2899167532968234,
+      "max_abs_err": 0.01556396484375
+    },
+    {
+      "head_dim": 96,
+      "dtype": "float16",
+      "pytorch_ms": 0.0683012153455603,
+      "forge_v3_ms": 0.020949454194950787,
+      "speedup": 3.2602861492220727,
+      "max_abs_err": 0.0019216537475585938
+    }
+  ]
+}

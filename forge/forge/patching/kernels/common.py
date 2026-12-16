@@ -88,18 +88,16 @@ def enough_work(args, kwargs, min_elements: int = MIN_FUSED_ELEMENTS,
 
 
 def rope_supported(args, kwargs, min_elements: int = MIN_FUSED_ELEMENTS) -> bool:
-    """As enough_work, plus ForgeRoPEv3's power-of-two head_dim requirement.
+    """As enough_work. ForgeRoPEv3 handles any even head_dim.
 
-    The kernel asserts on head_dim internally. Without this check, patching a
-    model whose head_dim is not a power of two — 80 and 96 both occur in
-    published models — raises a bare AssertionError from inside attention,
-    several frames from anything the user wrote.
+    The kernel pads its half-head block to next_power_of_2 and masks the
+    loads/stores, so non-power-of-two widths such as 80 and 96 work.
+    Only odd head_dims remain unsupported.
     """
     query = _first_activation(args, kwargs)
     if query is None:
         return True
-    head_dim = query.shape[-1]
-    if head_dim & (head_dim - 1) != 0:
+    if query.shape[-1] % 2 != 0:
         return False
     return query.numel() >= min_elements
 
